@@ -134,21 +134,73 @@ def experience() -> str:
 # Projects placeholder
 # ==========================================================================
 
-def projects() -> str:
-    d = Doc(W, 210, "pj", "New projects are on the way", seed=21)
-    d.landscape(horizon=0.55, glow_x=0.5, amp=1.2)
-    d.glass(20, 20, W - 40, 170)
-    d.text(48, 70, "New projects are on the way.", 24, 300, TEXT, tracking=-0.01)
-    d.text(48, 96, "Follow to see them first.", 13, 400, TEXT2)
-    cw = (W - 96 - 2 * 16) / 3
-    for i in range(3):
-        x = 48 + i * (cw + 16)
-        d.parts.append(
-            f'<rect x="{x:.1f}" y="118" width="{cw:.1f}" height="48" rx="10" fill="none" '
-            f'stroke="#fff" stroke-opacity="0.16" stroke-dasharray="3 5"/>'
-            f'<rect x="{x + 16:.1f}" y="134" width="{cw * 0.42:.1f}" height="6" rx="3" fill="#fff" fill-opacity="0.08"/>'
-            f'<rect x="{x + 16:.1f}" y="146" width="{cw * 0.26:.1f}" height="6" rx="3" fill="#fff" fill-opacity="0.05"/>'
-        )
+# (file, title, subtitle, company, period, link, [features], [(stack label, glyph)])
+PROJECTS = [
+    ("salmon", "Branch App and QMS",
+     "AI-first platform for bank branches: onboarding, operations, queues and an AI copilot.",
+     "Salmon Bank", "2025 – now", None,
+     ["Customer onboarding, KYC and product origination",
+      "Maker-checker with RBAC, idempotency and audit trail",
+      "QMS in Go: real-time queues and priority assignment",
+      "AI copilot: LLM agents, RAG and tool calling"],
+     [("Go", "go"), ("Python", "python"), ("TypeScript", "typescript"), ("Next.js", "nextdotjs"),
+      ("PostgreSQL", "postgresql"), ("Redis", "redis"), ("SSE", "sse"), ("Langfuse", "langfuse")]),
+    ("veles", "Automated trading bots",
+     "Trading bots and the web platform traders use to run them.",
+     "Veles Finance", "2021 – 2025", None,
+     ["Trading logic in Python on exchange APIs",
+      "React and Next.js UI over REST and GraphQL",
+      "Pages 35% faster with server-side data fetching",
+      "40% fewer undetected production bugs with Sentry"],
+     [("Python", "python"), ("TypeScript", "typescript"), ("React", "react"), ("Next.js", "nextdotjs"),
+      ("GraphQL", "graphql"), ("Sentry", "sentry")]),
+    ("arena", "World Chess ARENA",
+     "Real-time online chess platform: live games, game engine sync, mobile play.",
+     "World Chess", "2019 – 2021", "worldchess.com",
+     ["Frontend and game engine linked over WebSockets",
+      "25% lower input latency in live games",
+      "Up to 43% fewer re-renders with React and MobX",
+      "18% longer sessions on mobile and tablet"],
+     [("React", "react"), ("MobX", "mobx"), ("WebSockets", "websocket"), ("JavaScript", "javascript")]),
+]
+
+
+def project(key: str) -> str:
+    _, title, subtitle, company, period, link, features, stack_items = next(p for p in PROJECTS if p[0] == key)
+    H = 244
+    d = Doc(W, H, f"p{key[:2]}", f"{title}. {subtitle}", seed=sum(map(ord, key)))
+    d.landscape(horizon=0.55, glow_x=0.82, amp=1.2)
+    d.glass(20, 20, W - 40, H - 40)
+
+    left, right = 48, W - 48
+    d.text(left, 64, title, 22, 300, TEXT, tracking=-0.01)
+    d.text(left, 88, subtitle, 12.5, 400, TEXT2)
+    d.text(right, 62, company, 13, 500, TEXT, anchor="end")
+    if link:
+        lw = text_width(link, 12, 400)
+        d.text(right - 18, 86, link, 12, 400, TEXT2, anchor="end")
+        d.parts.append(glyph_svg("external", right - 12, 76.5, 12, TEXT2))
+        d.text(right - 18 - lw - 14, 86, period, 12, 400, TEXT3, anchor="end")
+    else:
+        d.text(right, 86, period, 12, 400, TEXT3, anchor="end")
+    assert text_width(subtitle, 12.5) < 560, subtitle
+
+    d.hairline(left, 108, right, 108)
+    col = (right - left) / 2
+    for i, item in enumerate(features):
+        x = left + (i % 2) * col
+        y = 136 + (i // 2) * 26
+        assert text_width(item, 13) < col - 30, item
+        d.parts.append(f'<circle cx="{x + 3:.1f}" cy="{y - 4.5}" r="2.2" fill="{TEXT3}"/>')
+        d.text(x + 14, y, item, 13, 400, TEXT)
+
+    d.hairline(left, 178, right, 178)
+    x = left
+    for label, glyph in stack_items:
+        d.parts.append(glyph_svg(glyph, x, 192, 14, TEXT2))
+        d.text(x + 20, 203.5, label, 12, 400, TEXT2)
+        x += 20 + text_width(label, 12) + 22
+    assert x < right + 22, (key, x)
     return d.render()
 
 
@@ -325,7 +377,8 @@ def main() -> None:
         save("header.svg", header())
         save("stack.svg", stack())
         save("experience.svg", experience())
-        save("projects.svg", projects())
+        for key, *_ in PROJECTS:
+            save(f"project-{key}.svg", project(key))
         for key in CONTACTS:
             save(f"contact-{key}.svg", contact(key))
 

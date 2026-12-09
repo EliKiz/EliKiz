@@ -25,8 +25,11 @@ Full-Stack AI Engineer with 7 years in software. I build fintech products end to
 
 ### Projects
 
-<!-- When a project is ready, replace this image with a link to it. -->
-<img alt="New projects are on the way" src="assets/projects.svg" width="100%">
+<img alt="Branch App and QMS, Salmon Bank, 2025 – now. AI-first platform for bank branches: customer onboarding, KYC and product origination; maker-checker with RBAC, idempotency and audit trail; QMS in Go with real-time queues and priority assignment; AI copilot with LLM agents, RAG and tool calling. Go, Python, TypeScript, Next.js, PostgreSQL, Redis, SSE, Langfuse" src="assets/project-salmon.svg" width="100%">
+
+<img alt="Automated trading bots, Veles Finance, 2021 – 2025. Trading logic in Python on exchange APIs; React and Next.js UI over REST and GraphQL; pages 35% faster with server-side data fetching; 40% fewer undetected production bugs with Sentry" src="assets/project-veles.svg" width="100%">
+
+<a href="https://worldchess.com/"><img alt="World Chess ARENA, 2019 – 2021, worldchess.com. Frontend and game engine linked over WebSockets; 25% lower input latency in live games; up to 43% fewer re-renders with React and MobX; 18% longer sessions on mobile and tablet" src="assets/project-arena.svg" width="100%"></a>
 
 ### Activity
 
