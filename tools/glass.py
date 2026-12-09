@@ -42,10 +42,6 @@ TEXT3 = "#768295"
 HAIRLINE = "rgba(255,255,255,0.10)"
 GLYPH = "#D5DBE4"
 
-# Heatmap: empty, then four steps from slate to near white.
-LEVELS = ["rgba(255,255,255,0.06)", "#4B5669", "#6E7A8E", "#A3ADBC", "#E4E8EE"]
-# Languages bar: monochrome steps, lightest first.
-LANG_SHADES = ["#E4E8EE", "#B7C0CC", "#8D98A9", "#677387", "#4B5669", "#384254", "#2A3242"]
 
 
 # --------------------------------------------------------------------------

@@ -30,7 +30,3 @@ Full-Stack AI Engineer with 7 years in software. I build fintech products end to
 <img alt="Automated trading bots, Veles Finance, 2021 – 2025. Trading logic in Python on exchange APIs; React and Next.js UI over REST and GraphQL; pages 35% faster with server-side data fetching; 40% fewer undetected production bugs with Sentry" src="assets/project-veles.svg" width="100%">
 
 <a href="https://worldchess.com/"><img alt="World Chess ARENA, 2019 – 2021, worldchess.com. Frontend and game engine linked over WebSockets; 25% lower input latency in live games; up to 43% fewer re-renders with React and MobX; 18% longer sessions on mobile and tablet" src="assets/project-arena.svg" width="100%"></a>
-
-### Activity
-
-<img alt="GitHub activity: contribution calendar, totals and languages" src="assets/activity.svg" width="100%">

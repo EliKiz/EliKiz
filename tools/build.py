@@ -1,24 +1,17 @@
 """Build the images used by the profile README.
 
-    python tools/build.py static                       # header, stack, experience, projects, contacts
-    python tools/build.py activity --login EliKiz      # activity card from the GitHub API (needs GH_TOKEN)
-    python tools/build.py activity --sample data.json  # activity card from saved data
+    python tools/build.py
 
 Everything is written to assets/. Edit the CONTENT block below to change text.
 """
 
 from __future__ import annotations
 
-import argparse
-import datetime as dt
-import json
-import math
 import os
 import sys
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from glass import (GLYPH, HAIRLINE, LANG_SHADES, LEVELS, TEXT, TEXT2, TEXT3,  # noqa: E402
+from glass import (GLYPH, HAIRLINE, TEXT, TEXT2, TEXT3,  # noqa: E402
                    Doc, glyph_svg, text_width)
 
 ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
@@ -223,175 +216,15 @@ def contact(key: str) -> str:
 
 
 # ==========================================================================
-# Activity (GitHub GraphQL API)
-# ==========================================================================
-
-def _graphql(query: str, variables: dict, token: str) -> dict:
-    req = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": query, "variables": variables}).encode(),
-        headers={"Authorization": f"bearer {token}", "Content-Type": "application/json",
-                 "User-Agent": "profile-activity-card"},
-    )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        payload = json.load(resp)
-    if payload.get("errors"):
-        raise RuntimeError(json.dumps(payload["errors"])[:800])
-    return payload["data"]
-
-
-def fetch_activity(login: str, token: str) -> dict:
-    base = _graphql(
-        """query($login:String!){ user(login:$login){
-             contributionsCollection{ contributionYears
-               contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } } }
-             repositories(first:100, ownerAffiliations:OWNER, isFork:false){ totalCount
-               nodes{ languages(first:10, orderBy:{field:SIZE, direction:DESC}){ edges{ size node{ name } } } } }
-           } }""",
-        {"login": login}, token)["user"]
-
-    years = base["contributionsCollection"]["contributionYears"]
-    fields = " ".join(
-        f'y{y}: contributionsCollection(from:"{y}-01-01T00:00:00Z", to:"{y}-12-31T23:59:59Z"){{'
-        f" totalCommitContributions totalPullRequestContributions"
-        f" contributionCalendar{{ totalContributions weeks{{ contributionDays{{ date contributionCount }} }} }} }}"
-        for y in years
-    )
-    per_year = _graphql(f"query($login:String!){{ user(login:$login){{ {fields} }} }}",
-                        {"login": login}, token)["user"] if years else {}
-
-    def weeks_of(cal):
-        return [[(day["date"], day["contributionCount"]) for day in w["contributionDays"]] for w in cal["weeks"]]
-
-    cal = base["contributionsCollection"]["contributionCalendar"]
-    label, weeks = "Contributions in the last year", weeks_of(cal)
-    if cal["totalContributions"] == 0:
-        # Nothing in the last 12 months: show the latest year that has activity.
-        for y in sorted(years, reverse=True):
-            yc = per_year[f"y{y}"]["contributionCalendar"]
-            if yc["totalContributions"]:
-                label, weeks = f"Contributions in {y}", weeks_of(yc)
-                break
-
-    langs: dict[str, int] = {}
-    for repo in base["repositories"]["nodes"]:
-        for edge in repo["languages"]["edges"]:
-            langs[edge["node"]["name"]] = langs.get(edge["node"]["name"], 0) + edge["size"]
-
-    return {
-        "label": label,
-        "weeks": weeks,
-        "contributions": sum(v["contributionCalendar"]["totalContributions"] for v in per_year.values()),
-        "commits": sum(v["totalCommitContributions"] for v in per_year.values()),
-        "pull_requests": sum(v["totalPullRequestContributions"] for v in per_year.values()),
-        "repositories": base["repositories"]["totalCount"],
-        "languages": sorted(([n, s] for n, s in langs.items()), key=lambda kv: -kv[1]),
-    }
-
-
-def _fmt(n: int) -> str:
-    return f"{n / 1000:.1f}k" if n >= 10000 else f"{n:,}".replace(",", " ")
-
-
-def activity(data: dict) -> str:
-    H = 312
-    d = Doc(W, H, "ac", "GitHub activity", seed=17)
-    d.landscape(horizon=0.6, glow_x=0.7, amp=1.4)
-    d.glass(20, 20, W - 40, H - 40)
-
-    # Calendar
-    weeks = data["weeks"][-53:]
-    total = sum(c for w in weeks for _, c in w)
-    ox, oy, cell, g = 48, 76, 8, 2.2
-    grid_w = 53 * (cell + g) - g
-    d.text(ox, 56, data["label"], 12.5, 500, TEXT2)
-    d.text(ox + grid_w, 56, f"{_fmt(total)} total", 12, 400, TEXT3, anchor="end")
-    peak = max([c for w in weeks for _, c in w] + [1])
-    first_offset = 7 - len(weeks[0]) if weeks else 0
-    seen = set()
-    for wi, week in enumerate(weeks):
-        for di, (_, count) in enumerate(week):
-            row = di + (first_offset if wi == 0 else 0)
-            lvl = 0 if count == 0 else min(4, int(math.ceil(count / peak * 4)))
-            d.parts.append(f'<rect x="{ox + wi * (cell + g):.1f}" y="{oy + row * (cell + g):.1f}" width="{cell}" '
-                           f'height="{cell}" rx="1.5" fill="{LEVELS[lvl]}"/>')
-        day = dt.date.fromisoformat(week[0][0])
-        if day.day <= 7 and (day.year, day.month) not in seen and wi < len(weeks) - 2:
-            seen.add((day.year, day.month))
-            d.text(ox + wi * (cell + g), oy + 7 * (cell + g) + 14, day.strftime("%b"), 10.5, 400, TEXT3)
-
-    # Totals
-    vx = ox + grid_w + 28
-    d.parts.append(f'<path d="M{vx:.1f} 44V{oy + 7 * (cell + g) + 18:.1f}" stroke="{HAIRLINE}"/>')
-    tiles = [("Contributions", data["contributions"]), ("Commits", data["commits"]),
-             ("Pull requests", data["pull_requests"]), ("Repositories", data["repositories"])]
-    cw = (W - 48 - vx - 24) / 2
-    for i, (label, value) in enumerate(tiles):
-        x = vx + 24 + (i % 2) * cw
-        y = 74 + (i // 2) * 62
-        d.text(x, y, _fmt(value), 28, 300, TEXT, tracking=-0.02)
-        d.text(x, y + 20, label, 11.5, 400, TEXT3, tracking=0.02)
-
-    # Languages
-    ly = 206
-    d.hairline(48, ly - 16, W - 48, ly - 16)
-    d.text(48, ly + 12, "Languages", 12.5, 500, TEXT2)
-    langs = data["languages"]
-    size = sum(s for _, s in langs) or 1
-    top = langs[:6] + ([["Other", sum(s for _, s in langs[6:])]] if len(langs) > 6 else [])
-    bx, bw, by = 48, W - 96, ly + 26
-    if not langs:
-        d.parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="6" rx="3" fill="{LEVELS[0]}"/>')
-        d.text(W - 48, ly + 12, "No code to show yet", 12, 400, TEXT3, anchor="end")
-        return d.render()
-    d.defs.append(f'<clipPath id="ac-bar"><rect x="{bx}" y="{by}" width="{bw}" height="6" rx="3"/></clipPath>')
-    d.parts.append('<g clip-path="url(#ac-bar)">')
-    x = bx
-    for i, (name, s) in enumerate(top):
-        seg = bw * s / size
-        d.parts.append(f'<rect x="{x:.2f}" y="{by}" width="{max(seg - 1.5, 0.5):.2f}" height="6" fill="{LANG_SHADES[i]}"/>')
-        x += seg
-    d.parts.append("</g>")
-    x = bx
-    for i, (name, s) in enumerate(top):
-        pct = s / size * 100
-        txt = f"{name}  {pct:.0f}%" if pct >= 1 else f"{name}  <1%"
-        if x + text_width(txt, 11.5) + 14 > W - 48:
-            break
-        d.parts.append(f'<rect x="{x:.1f}" y="{by + 20}" width="7" height="7" rx="1.5" fill="{LANG_SHADES[i]}"/>')
-        d.text(x + 13, by + 27, txt, 11.5, 400, TEXT2)
-        x += text_width(txt, 11.5) + 13 + 22
-    return d.render()
-
-
-# ==========================================================================
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["static", "activity", "all"])
-    ap.add_argument("--login", default=os.environ.get("GITHUB_REPOSITORY_OWNER", "EliKiz"))
-    ap.add_argument("--sample", help="JSON file with activity data instead of the API")
-    args = ap.parse_args()
-
-    if args.what in ("static", "all"):
-        save("header.svg", header())
-        save("stack.svg", stack())
-        save("experience.svg", experience())
-        for key, *_ in PROJECTS:
-            save(f"project-{key}.svg", project(key))
-        for key in CONTACTS:
-            save(f"contact-{key}.svg", contact(key))
-
-    if args.what in ("activity", "all"):
-        if args.sample:
-            with open(args.sample, encoding="utf-8") as fh:
-                data = json.load(fh)
-        else:
-            token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-            if not token:
-                sys.exit("Set GH_TOKEN to a GitHub token to fetch activity.")
-            data = fetch_activity(args.login, token)
-        save("activity.svg", activity(data))
+    save("header.svg", header())
+    save("stack.svg", stack())
+    save("experience.svg", experience())
+    for key, *_ in PROJECTS:
+        save(f"project-{key}.svg", project(key))
+    for key in CONTACTS:
+        save(f"contact-{key}.svg", contact(key))
 
 
 if __name__ == "__main__":
